@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard Sensor ESP32</title>
+<style>
+  :root { --bg:#eef2f1; --card:#fff; --teks:#17302c; --redup:#5b706c; --garis:#d3dedb; --aksen:#0b7a69; --awas:#b3401f; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#0f1b19; --card:#182825; --teks:#e6f0ee; --redup:#9bb0ab; --garis:#2b403b; --aksen:#4cc9b2; --awas:#ff9a76; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--teks); font:16px/1.5 system-ui, sans-serif; }
+  main { max-width:900px; margin:auto; padding:32px 16px; }
+  h1 { margin:0; font-size:1.7rem; }
+  h2 { font-size:1.1rem; margin:32px 0 8px; }
+  #koneksi { margin:4px 0 24px; color:var(--redgitup); }
+  #koneksi.ok { color:var(--aksen); }
+  #koneksi.gagal { color:var(--awas); }
+  .kartu { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:14px; }
+  .kartu div { background:var(--card); border:1px solid var(--garis); border-radius:10px; padding:16px; }
+  .kartu span { color:var(--redup); font-size:.9rem; }
+  .kartu strong { display:block; font-size:1.8rem; line-height:1.3; font-variant-numeric:tabular-nums; }
+  .kartu .aktif strong { color:var(--awas); }
+  .gulir { overflow-x:auto; background:var(--card); border:1px solid var(--garis); border-radius:10px; }
+  table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
+  th, td { text-align:left; padding:8px 14px; white-space:nowrap; }
+  th { color:var(--redup); font-weight:600; font-size:.9rem; }
+  td { border-top:1px solid var(--garis); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Dashboard Sensor ESP32</h1>
+  <p id="koneksi" role="status">Menghubungkan ke Firebase…</p>
+
+  <section class="kartu">
+    <div><span>Suhu (DHT22)</span><strong id="suhu">–</strong></div>
+    <div><span>Kelembapan (DHT22)</span><strong id="kelembapan">–</strong></div>
+    <div><span>Cahaya (LDR)</span><strong id="cahaya">–</strong></div>
+    <div id="kartuGerak"><span>Gerakan (PIR)</span><strong id="gerakan">–</strong></div>
+  </section>
+
+  <h2>10 data terakhir</h2>
+  <div class="gulir">
+    <table>
+      <thead><tr><th>Waktu</th><th>Suhu</th><th>Kelembapan</th><th>Cahaya</th><th>Gerakan</th></tr></thead>
+      <tbody id="riwayat"></tbody>
+    </table>
+  </div>
+</main>
+
+<script>
+  const FIREBASE_URL = "https://NAMA-PROJECT-default-rtdb.asia-southeast1.firebasedatabase.app";
+
+  const el = id => document.getElementById(id);
+  let data = null;
+
+  const teks = d => ({
+    suhu: d.suhu == null ? "–" : d.suhu.toFixed(1) + " °C",
+    kelembapan: d.kelembapan == null ? "–" : d.kelembapan.toFixed(1) + " %",
+    cahaya: d.cahaya == null ? "–" : d.cahaya + " %",
+    gerakan: d.gerakan ? "Terdeteksi" : "Tidak ada"
+  });
+
+  function setKoneksi(pesan, kelas) {
+    el("koneksi").textContent = pesan;
+    el("koneksi").className = kelas;
+  }
+
+  function cekStatus() {
+    if (!data || aliran.readyState !== EventSource.OPEN) return;
+    const jeda = Math.round((Date.now() - data.waktu) / 1000);
+    if (jeda > 15) setKoneksi("ESP32 tidak mengirim data. Data terakhir: " + new Date(data.waktu).toLocaleString("id-ID"), "gagal");
+    else setKoneksi("Terhubung, data diperbarui realtime", "ok");
+  }
+
+  function tampilkan() {
+    const t = teks(data);
+    for (const k in t) el(k).textContent = t[k];
+    el("kartuGerak").className = data.gerakan ? "aktif" : "";
+
+    const baris = document.createElement("tr");
+    for (const isi of [new Date(data.waktu).toLocaleTimeString("id-ID"), t.suhu, t.kelembapan, t.cahaya, t.gerakan]) {
+      const td = document.createElement("td");
+      td.textContent = isi;
+      baris.append(td);
+    }
+    el("riwayat").prepend(baris);
+    while (el("riwayat").rows.length > 10) el("riwayat").lastElementChild.remove();
+    cekStatus();
+  }
+
+  const aliran = new EventSource(FIREBASE_URL + "/latihan3/sensor.json");
+  function terima(e) {
+    const { path, data: isi } = JSON.parse(e.data);
+    if (path === "/") data = e.type === "put" ? isi : { ...data, ...isi };
+    else data = { ...data, [path.slice(1)]: isi };
+    if (data) tampilkan();
+    else setKoneksi("Terhubung ke Firebase, menunggu data dari ESP32…", "");
+  }
+  aliran.addEventListener("put", terima);
+  aliran.addEventListener("patch", terima);
+  aliran.addEventListener("cancel", () => setKoneksi("Akses ditolak. Periksa Rules di Firebase.", "gagal"));
+  aliran.onerror = () => setKoneksi("Gagal terhubung ke Firebase. Periksa FIREBASE_URL, Rules, dan internet.", "gagal");
+  setInterval(cekStatus, 5000);
+</script>
+</body>
+</html>
