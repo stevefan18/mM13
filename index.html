@@ -3,107 +3,214 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Dashboard Sensor ESP32</title>
+<title>Smart Greenhouse Dashboard</title>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 <style>
-  :root { --bg:#eef2f1; --card:#fff; --teks:#17302c; --redup:#5b706c; --garis:#d3dedb; --aksen:#0b7a69; --awas:#b3401f; }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg:#0f1b19; --card:#182825; --teks:#e6f0ee; --redup:#9bb0ab; --garis:#2b403b; --aksen:#4cc9b2; --awas:#ff9a76; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #ecfdf3; color: #1e293b; font: 16px/1.5 "Segoe UI", system-ui, sans-serif; }
+  [hidden] { display: none !important; }
+  .wadah { max-width: 1000px; margin: auto; padding: 20px 16px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  .kotak { background: #fff; border-radius: 12px; box-shadow: 0 2px 6px rgba(20, 83, 45, .08); padding: 20px; }
+  header { background: #14532d; color: #fff; border-radius: 12px; padding: 16px 22px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  h1 { margin: 0; font-size: 1.35rem; }
+  button { border: 0; border-radius: 8px; padding: 10px 16px; font: inherit; font-weight: 600; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  button:focus-visible, input:focus-visible { outline: 3px solid #86efac; outline-offset: 2px; }
+  .merah { background: #dc2626; color: #fff; }
+  .biru { background: #0369a1; color: #fff; }
+  .oranye { background: #f59e0b; color: #1e293b; }
+  .hijau { background: #166534; color: #fff; }
+  .kartu { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .kartu .kotak { text-align: center; min-height: 140px; }
+  .kartu h2 { margin: 0 0 6px; font-size: .85rem; color: #475569; text-transform: uppercase; }
+  .nilai { font-size: 1.8rem; font-weight: 700; }
+  .label { display: inline-block; margin-top: 6px; padding: 2px 14px; border-radius: 99px; font-size: .85rem; font-weight: 600; }
+  .label:empty { display: none; }
+  .l-merah { background: #fee2e2; color: #991b1b; }
+  .l-oranye { background: #ffedd5; color: #9a3412; }
+  .l-hijau { background: #dcfce7; color: #166534; }
+  .l-biru { background: #e0e7ff; color: #3730a3; }
+  .kontrol p { margin: 0 0 12px; }
+  .tombol { display: flex; flex-wrap: wrap; gap: 12px; }
+  .grafik { height: 320px; position: relative; }
+  #koneksi { margin: 0; font-size: .95rem; color: #475569; }
+  #halamanLogin { min-height: 100vh; display: grid; place-items: center; padding: 16px; }
+  #formLogin { width: 100%; max-width: 380px; display: grid; gap: 14px; }
+  #formLogin h1 { color: #14532d; }
+  label { display: grid; gap: 4px; font-weight: 600; }
+  input { font: inherit; padding: 10px 12px; border: 1px solid #94a3b8; border-radius: 8px; width: 100%; }
+  .galat { margin: 0; color: #991b1b; }
+  .galat:empty { display: none; }
+  @media (max-width: 640px) {
+    .kartu { grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    .nilai { font-size: 1.4rem; }
+    .kotak { padding: 16px 12px; }
   }
-  * { box-sizing:border-box; }
-  body { margin:0; background:var(--bg); color:var(--teks); font:16px/1.5 system-ui, sans-serif; }
-  main { max-width:900px; margin:auto; padding:32px 16px; }
-  h1 { margin:0; font-size:1.7rem; }
-  h2 { font-size:1.1rem; margin:32px 0 8px; }
-  #koneksi { margin:4px 0 24px; color:var(--redgitup); }
-  #koneksi.ok { color:var(--aksen); }
-  #koneksi.gagal { color:var(--awas); }
-  .kartu { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:14px; }
-  .kartu div { background:var(--card); border:1px solid var(--garis); border-radius:10px; padding:16px; }
-  .kartu span { color:var(--redup); font-size:.9rem; }
-  .kartu strong { display:block; font-size:1.8rem; line-height:1.3; font-variant-numeric:tabular-nums; }
-  .kartu .aktif strong { color:var(--awas); }
-  .gulir { overflow-x:auto; background:var(--card); border:1px solid var(--garis); border-radius:10px; }
-  table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
-  th, td { text-align:left; padding:8px 14px; white-space:nowrap; }
-  th { color:var(--redup); font-weight:600; font-size:.9rem; }
-  td { border-top:1px solid var(--garis); }
 </style>
 </head>
 <body>
-<main>
-  <h1>Dashboard Sensor ESP32</h1>
-  <p id="koneksi" role="status">Menghubungkan ke Firebase…</p>
+<div id="halamanLogin" hidden>
+  <form id="formLogin" class="kotak">
+    <h1>Smart Greenhouse Monitoring</h1>
+    <label>Email <input id="email" type="email" autocomplete="username" required></label>
+    <label>Password <input id="password" type="password" autocomplete="current-password" required></label>
+    <p id="galatLogin" class="galat" role="alert"></p>
+    <button class="hijau" type="submit">Login</button>
+  </form>
+</div>
 
+<main id="halamanDashboard" class="wadah" hidden>
+  <header>
+    <h1>Smart Greenhouse Monitoring</h1>
+    <button id="logout" class="merah" type="button">Logout</button>
+  </header>
+  <p id="koneksi" role="status">Menunggu data dari ESP32…</p>
   <section class="kartu">
-    <div><span>Suhu (DHT22)</span><strong id="suhu">–</strong></div>
-    <div><span>Kelembapan (DHT22)</span><strong id="kelembapan">–</strong></div>
-    <div><span>Cahaya (LDR)</span><strong id="cahaya">–</strong></div>
-    <div id="kartuGerak"><span>Gerakan (PIR)</span><strong id="gerakan">–</strong></div>
+    <div class="kotak"><h2>Suhu</h2><div class="nilai" id="suhu">–</div></div>
+    <div class="kotak"><h2>Kelembaban Udara</h2><div class="nilai" id="kelembaban">–</div></div>
+    <div class="kotak"><h2>Gerakan (PIR)</h2><div class="nilai" id="gerakan">–</div><span class="label" id="labelGerakan"></span></div>
+    <div class="kotak"><h2>Cahaya</h2><div class="nilai" id="cahaya">–</div><span class="label" id="labelCahaya"></span></div>
+    <div class="kotak"><h2>Status LED</h2><div class="nilai" id="led">–</div></div>
   </section>
-
-  <h2>10 data terakhir</h2>
-  <div class="gulir">
-    <table>
-      <thead><tr><th>Waktu</th><th>Suhu</th><th>Kelembapan</th><th>Cahaya</th><th>Gerakan</th></tr></thead>
-      <tbody id="riwayat"></tbody>
-    </table>
-  </div>
+  <section class="kotak kontrol">
+    <p><strong>Kontrol Lampu Tumbuh (LED):</strong> <span id="mode">–</span></p>
+    <div class="tombol">
+      <button id="ubahMode" class="biru" type="button">Ubah Mode</button>
+      <button id="ubahLed" class="oranye" type="button">Nyalakan / Matikan LED</button>
+    </div>
+    <p id="galatKontrol" class="galat" role="alert"></p>
+  </section>
+  <section class="kotak"><div class="grafik"><canvas id="grafik" role="img" aria-label="Grafik suhu dan kelembaban udara"></canvas></div></section>
 </main>
 
 <script>
-  const FIREBASE_URL = "https://NAMA-PROJECT-default-rtdb.asia-southeast1.firebasedatabase.app";
+  const API_KEY = "ISI_API_KEY";
+  const DATABASE_URL = "https://NAMA-PROJECT-default-rtdb.asia-southeast1.firebasedatabase.app";
 
   const el = id => document.getElementById(id);
-  let data = null;
+  firebase.initializeApp({ apiKey: API_KEY, databaseURL: DATABASE_URL });
+  const auth = firebase.auth();
+  const db = firebase.database();
+  const refSensor = db.ref("greenhouse/sensors");
+  const refKontrol = db.ref("greenhouse/control");
 
-  const teks = d => ({
-    suhu: d.suhu == null ? "–" : d.suhu.toFixed(1) + " °C",
-    kelembapan: d.kelembapan == null ? "–" : d.kelembapan.toFixed(1) + " %",
-    cahaya: d.cahaya == null ? "–" : d.cahaya + " %",
-    gerakan: d.gerakan ? "Terdeteksi" : "Tidak ada"
+  let kontrol = { mode: "auto", led: false };
+  let terakhir = null;
+
+  const grafik = new Chart(el("grafik"), {
+    type: "line",
+    data: {
+      labels: [],
+      datasets: [
+        { label: "Suhu (°C)", data: [], borderColor: "#dc2626", backgroundColor: "#dc2626", borderWidth: 2, tension: .3 },
+        { label: "Kelembaban Udara (%)", data: [], borderColor: "#0284c7", backgroundColor: "#0284c7", borderWidth: 2, tension: .3 }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: false,
+      interaction: { mode: "index", intersect: false },
+      scales: { x: { grid: { display: false }, ticks: { maxTicksLimit: 6, maxRotation: 0 } }, y: { grid: { color: "#e2e8f0" } } }
+    }
   });
 
-  function setKoneksi(pesan, kelas) {
-    el("koneksi").textContent = pesan;
-    el("koneksi").className = kelas;
+  const angka = (nilai, satuan, desimal) => nilai == null ? "–" : Number(nilai).toFixed(desimal) + " " + satuan;
+
+  function setLabel(id, teks, kelas) {
+    el(id).textContent = teks;
+    el(id).className = "label " + kelas;
   }
 
-  function cekStatus() {
-    if (!data || aliran.readyState !== EventSource.OPEN) return;
-    const jeda = Math.round((Date.now() - data.waktu) / 1000);
-    if (jeda > 15) setKoneksi("ESP32 tidak mengirim data. Data terakhir: " + new Date(data.waktu).toLocaleString("id-ID"), "gagal");
-    else setKoneksi("Terhubung, data diperbarui realtime", "ok");
+  function cekKoneksi() {
+    if (!terakhir) return;
+    const waktu = new Date(terakhir);
+    el("koneksi").textContent = Date.now() - terakhir > 20000
+      ? "ESP32 tidak mengirim data. Data terakhir: " + waktu.toLocaleString("id-ID")
+      : "ESP32 terhubung. Diperbarui " + waktu.toLocaleTimeString("id-ID");
   }
 
-  function tampilkan() {
-    const t = teks(data);
-    for (const k in t) el(k).textContent = t[k];
-    el("kartuGerak").className = data.gerakan ? "aktif" : "";
-
-    const baris = document.createElement("tr");
-    for (const isi of [new Date(data.waktu).toLocaleTimeString("id-ID"), t.suhu, t.kelembapan, t.cahaya, t.gerakan]) {
-      const td = document.createElement("td");
-      td.textContent = isi;
-      baris.append(td);
+  function terimaSensor(snap) {
+    const d = snap.val();
+    if (!d) return;
+    el("suhu").textContent = angka(d.temperature, "°C", 1);
+    el("kelembaban").textContent = angka(d.humidity, "%", 1);
+    el("cahaya").textContent = angka(d.lightLevel, "%", 0);
+    el("gerakan").textContent = d.motion ? "Ada" : "Tidak Ada";
+    el("led").textContent = d.led || "–";
+    setLabel("labelGerakan", d.motion ? "Terdeteksi" : "Aman", d.motion ? "l-merah" : "l-hijau");
+    if (d.lightLevel == null) setLabel("labelCahaya", "", "");
+    else setLabel("labelCahaya", d.lightLevel < 30 ? "Gelap" : "Terang", d.lightLevel < 30 ? "l-biru" : "l-oranye");
+    if (d.updatedAt !== terakhir) {
+      terakhir = d.updatedAt;
+      grafik.data.labels.push(new Date(terakhir).toLocaleTimeString("id-ID"));
+      grafik.data.datasets[0].data.push(d.temperature ?? null);
+      grafik.data.datasets[1].data.push(d.humidity ?? null);
+      if (grafik.data.labels.length > 20) {
+        grafik.data.labels.shift();
+        grafik.data.datasets.forEach(s => s.data.shift());
+      }
+      grafik.update();
     }
-    el("riwayat").prepend(baris);
-    while (el("riwayat").rows.length > 10) el("riwayat").lastElementChild.remove();
-    cekStatus();
+    cekKoneksi();
   }
 
-  const aliran = new EventSource(FIREBASE_URL + "/latihan3/sensor.json");
-  function terima(e) {
-    const { path, data: isi } = JSON.parse(e.data);
-    if (path === "/") data = e.type === "put" ? isi : { ...data, ...isi };
-    else data = { ...data, [path.slice(1)]: isi };
-    if (data) tampilkan();
-    else setKoneksi("Terhubung ke Firebase, menunggu data dari ESP32…", "");
+  function terimaKontrol(snap) {
+    kontrol = { mode: "auto", led: false, ...snap.val() };
+    const otomatis = kontrol.mode === "auto";
+    el("mode").textContent = otomatis ? "Mode Otomatis (Menyala saat gelap)" : "Mode Manual (Dikontrol dari Web)";
+    el("ubahMode").textContent = otomatis ? "Ubah ke Manual" : "Ubah ke Otomatis";
+    el("ubahLed").disabled = otomatis;
   }
-  aliran.addEventListener("put", terima);
-  aliran.addEventListener("patch", terima);
-  aliran.addEventListener("cancel", () => setKoneksi("Akses ditolak. Periksa Rules di Firebase.", "gagal"));
-  aliran.onerror = () => setKoneksi("Gagal terhubung ke Firebase. Periksa FIREBASE_URL, Rules, dan internet.", "gagal");
-  setInterval(cekStatus, 5000);
+
+  const gagalBaca = e => { el("koneksi").textContent = "Gagal membaca Firebase: " + e.message; };
+
+  function simpanKontrol(perubahan) {
+    el("galatKontrol").textContent = "";
+    refKontrol.set({ mode: kontrol.mode, led: kontrol.led, ...perubahan })
+      .catch(e => { el("galatKontrol").textContent = "Gagal mengubah LED: " + e.message; });
+  }
+
+  el("ubahMode").onclick = () => simpanKontrol({ mode: kontrol.mode === "auto" ? "manual" : "auto" });
+  el("ubahLed").onclick = () => simpanKontrol({ led: !kontrol.led });
+  el("logout").onclick = () => auth.signOut();
+
+  el("formLogin").onsubmit = async e => {
+    e.preventDefault();
+    el("galatLogin").textContent = "";
+    try {
+      await auth.signInWithEmailAndPassword(el("email").value.trim(), el("password").value);
+      el("formLogin").reset();
+    } catch (err) {
+      const pesan = {
+        "auth/invalid-credential": "Email atau password salah.",
+        "auth/invalid-login-credentials": "Email atau password salah.",
+        "auth/user-not-found": "Email belum terdaftar.",
+        "auth/wrong-password": "Password salah.",
+        "auth/operation-not-allowed": "Login Email/Password belum diaktifkan di Firebase.",
+        "auth/network-request-failed": "Tidak ada koneksi internet."
+      };
+      el("galatLogin").textContent = pesan[err.code] || (String(err.code).includes("api-key") ? "API_KEY salah atau belum diisi." : err.message);
+    }
+  };
+
+  auth.onAuthStateChanged(user => {
+    el("halamanLogin").hidden = !!user;
+    el("halamanDashboard").hidden = !user;
+    refSensor.off();
+    refKontrol.off();
+    if (user) {
+      refSensor.on("value", terimaSensor, gagalBaca);
+      refKontrol.on("value", terimaKontrol, gagalBaca);
+      grafik.resize();
+    }
+  });
+
+  setInterval(cekKoneksi, 5000);
 </script>
 </body>
 </html>
+git 
